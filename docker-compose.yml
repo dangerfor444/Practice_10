@@ -1,0 +1,39 @@
+name: word-jobs
+services:
+  rabbitmq:
+    image: rabbitmq:4-management
+    hostname: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: student
+      RABBITMQ_DEFAULT_PASS: practice10
+    ports:
+      - "127.0.0.1:15672:15672"
+    volumes:
+      - broker-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  api:
+    build: .
+    command: ["uvicorn", "service_a:app", "--host", "0.0.0.0", "--port", "8000"]
+    environment:
+      AMQP_URL: amqp://student:practice10@rabbitmq/
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    restart: on-failure
+    ports:
+      - "127.0.0.1:8000:8000"
+  worker:
+    build: .
+    command: ["python", "service_b.py"]
+    environment:
+      AMQP_URL: amqp://student:practice10@rabbitmq/
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    restart: on-failure
+volumes:
+  broker-data:
